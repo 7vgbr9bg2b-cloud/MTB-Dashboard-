@@ -70,6 +70,9 @@ tr:hover td{background:var(--soft)}
 label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);font-weight:500;min-width:0}
 input,select,textarea,button.btn{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
 input[type=checkbox]{padding:0;accent-color:var(--accent)}
+input[type=file]{display:block;width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;font-size:14px;padding:6px}
+input[type=file]::file-selector-button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:6px;padding:7px 12px;margin-right:10px;cursor:pointer}
+.drop{overflow:hidden;box-sizing:border-box;max-width:100%}
 button.btn{cursor:pointer;font-weight:600}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 button.btn:disabled{opacity:.5;cursor:not-allowed}
@@ -274,7 +277,7 @@ function workDaysCard(){
     [["","Alle ("+days.length+")"],["direct","Direkt ("+nd+")"],["ext","Erweitert ("+ne+")"]].map(function(c){return '<button class="chip" data-wk="'+c[0]+'" aria-pressed="'+(wk.kind===c[0])+'">'+c[1]+'</button>'}).join("")+'</div>';
   h+='<div class="scroll"><table><thead><tr><th>Tag</th><th class="n">Hin KM</th><th class="n">Hin Zeit</th><th class="n">Hin km/h</th><th>Notiz Hin</th><th>Teilnehmer / Anlass</th><th>Rückweg</th><th class="n">Rück KM</th><th class="n">Rück Zeit</th><th class="n">Rück HM</th><th class="n">Tag KM</th><th class="n">Tag HM</th><th>Rad</th><th>Strecke Rückweg</th></tr></thead><tbody>';
   shown.slice(0,wk.limit).forEach(function(d){var o=d.out||{},r=d.ret,dt=pd(d.date);var km=(o.km||0)+(r?r.km:0),hm=(o.hm||0)+(r?r.hm||0:0);
-    var info=(d.out?'':'<span class="tag">Hinweg fehlt</span> ')+(r&&r.datumExcel?'<span class="tag" title="Im Excel mit anderem Datum erfasst">Excel: '+fmtDate(r.datumExcel)+'</span> ':'')+(d.ext&&r.title?ttl(short(r)):'')+d.other.map(function(x){return ' <span class="tag">+ '+TYPES[x.type]+' '+nf2.format(x.km)+' km</span>'}).join("");
+    var info=(d.out?'':'<span class="tag">Hinweg fehlt</span> ')+(r&&r.datumExcel?'<span class="tag" title="Im Excel mit anderem Datum erfasst">Excel: '+fmtDate(r.datumExcel)+'</span> ':'')+(d.ext&&r.title?ttl(short(r)):'');
     h+='<tr><td>'+WD[dt.getDay()]+' '+fmtDate(d.date)+'</td><td class="n">'+(o.km?nf2.format(o.km):"–")+'</td><td class="n">'+fmtMin(o.min)+'</td><td class="n">'+(o._vd?nf1.format(o._vd):"–")+'</td><td class="wrap-t" style="min-width:150px">'+(o.laptop?'<span class="tag rain">Laptop</span> ':'')+esc(o.note||"")+'</td><td>'+esc(occText({occ:[o.occ,r&&r.occ].filter(Boolean).join(";")})||"–")+'</td><td>'+(r?'<span class="tag"'+(d.ext?' style="background:var(--accent-soft)"':'')+'>'+(d.ext?"erweitert":"direkt")+'</span>':'<span class="muted">fehlt</span>')+'</td><td class="n">'+(r?nf2.format(r.km):"–")+'</td><td class="n">'+(r?fmtMin(r.min):"–")+'</td><td class="n">'+(r&&r.hm?nf0.format(r.hm):"–")+'</td><td class="n"><b>'+nf2.format(km)+'</b></td><td class="n">'+(hm?nf0.format(hm):"–")+'</td><td>'+esc(o.bike||(r&&r.bike)||"–")+'</td><td class="wrap-t">'+info+'</td></tr>'});
   h+='</tbody></table></div>'+(shown.length>wk.limit?'<p style="margin:12px 0 0"><button class="btn" id="wd-more">Mehr anzeigen ('+(shown.length-wk.limit)+' weitere)</button></p>':'')+'</section>';
   return h}
@@ -285,19 +288,23 @@ function metr(rs){
   var days=new Set(rs.map(function(r){return r.date})).size,wd=buildDays(rs).filter(function(d){return d.out||d.ret});
   var hmr=rs.filter(function(r){return r.hm});
   return {km:km,hm:hm,mins:mins,days:days,wd:wd.length,wdExt:wd.filter(function(d){return d.ext}).length,avg:tm?tk/(tm/60):null,
-    noTkm:sum(noT,function(r){return r.km}),noTn:noT.length,withTn:withT.length,hmkm:hmr.length?sum(hmr,function(r){return r.hm})/sum(hmr,function(r){return r.km}):null,n:rs.length}}
+    nL:rs.filter(function(r){return r.type==='leisure'}).length,kL:sum(rs.filter(function(r){return r.type==='leisure'}),function(r){return r.km}),nS:rs.filter(function(r){return r.type==='short'}).length,kS:sum(rs.filter(function(r){return r.type==='short'}),function(r){return r.km}),nT:rs.filter(function(r){return r.type==='training'}).length,kT:sum(rs.filter(function(r){return r.type==='training'}),function(r){return r.km}),noTkm:sum(noT,function(r){return r.km}),noTn:noT.length,withTn:withT.length,hmkm:hmr.length?sum(hmr,function(r){return r.hm})/sum(hmr,function(r){return r.km}):null,n:rs.length}}
 function kpiHtml(rs){
   var now=new Date(),yrs=state.years,ref=state.year==="all"?yrs[yrs.length-1]:+state.year;
   var pad=function(n){return String(n).padStart(2,"0")};
   var cut=ref===now.getFullYear()?pad(now.getMonth()+1)+"-"+pad(now.getDate()):"12-31";
   var cutLbl=cut.slice(3)+"."+cut.slice(0,2)+".";
   var cmpYears=(state.year==="all"?[ref,ref-1,ref-2]:[ref-1,ref-2]).filter(function(y){return yrs.indexOf(y)>=0});
-  var M=metr(rs),C={};cmpYears.forEach(function(y){C[y]=metr(all.filter(function(r){return r._y===y&&r.date.slice(5)<=cut}))});
+  var M=metr(rs),C={};M.nAll=M.wd+M.nL+M.nS+M.nT;cmpYears.forEach(function(y){C[y]=metr(all.filter(function(r){return r._y===y&&r.date.slice(5)<=cut}));C[y].nAll=C[y].wd+C[y].nL+C[y].nS+C[y].nT});
   var tiles=[
     {l:"Gesamtkilometer",k:"km",f:function(v){return nf2.format(v)+" km"},sub:M.days?"Ø "+nf2.format(M.km/M.days)+" km je Radtag":""},
     {l:"Höhenmeter",k:"hm",f:function(v){return nf0.format(v)+" HM"},sub:M.hmkm?nf1.format(M.hmkm)+" HM je km":""},
     {l:"Radtage",k:"days",f:function(v){return nf0.format(v)},sub:"Tage mit Fahrt"},
-    {l:"Arbeitstage",k:"wd",f:function(v){return nf0.format(v)},sub:nf0.format(M.wd-M.wdExt)+" direkt · "+nf0.format(M.wdExt)+" erweitert"},
+    {l:"Anzahl Fahrten gesamt",k:"nAll",f:function(v){return nf0.format(v)},sub:"Arbeitstage zählen je 1 Fahrt"},
+    {l:"Anzahl Fahrten Arbeit",k:"wd",f:function(v){return nf0.format(v)},sub:nf0.format(M.wd-M.wdExt)+" direkt · "+nf0.format(M.wdExt)+" erweitert"},
+    {l:"Anzahl Fahrten Freizeit",k:"nL",f:function(v){return nf0.format(v)},sub:nf2.format(M.kL)+" km"},
+    {l:"Anzahl Kurzfahrten",k:"nS",f:function(v){return nf0.format(v)},sub:nf2.format(M.kS)+" km"},
+    {l:"Anzahl Trainings",k:"nT",f:function(v){return nf0.format(v)},sub:nf2.format(M.kT)+" km"},
     {l:"Fahrzeit",k:"mins",f:function(v){return v?fmtHours(v):"–"},sub:nf2.format(M.noTkm)+" km ohne Fahrzeit ("+M.noTn+" Touren)"},
     {l:"Ø Geschwindigkeit",k:"avg",f:function(v){return v?nf1.format(v)+" km/h":"–"},sub:"nur "+M.withTn+" Touren mit Fahrzeit"}];
   var h='<div class="kpis dash">'+tiles.map(function(t){
